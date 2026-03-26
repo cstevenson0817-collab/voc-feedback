@@ -1,0 +1,337 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VOC - Current State</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f0ede8; min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 24px 16px; }
+  .deck { width: 100%; max-width: 760px; background: #fff; border-radius: 14px; box-shadow: 0 2px 20px rgba(0,0,0,0.10); overflow: hidden; }
+  .slide { padding: 40px 48px; }
+  .eyebrow { color: #F05722; font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 8px; }
+  .heading { color: #0B3140; font-size: 26px; font-weight: 500; margin-bottom: 6px; line-height: 1.2; }
+  .subhead { color: #777; font-size: 13px; margin-bottom: 20px; }
+  .legend { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; border-radius: 20px; padding: 3px 10px; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .stage-card { display: flex; flex-direction: column; }
+  .stage-header { border-radius: 10px 10px 0 0; padding: 10px 16px; color: #fff; font-size: 13px; font-weight: 500; }
+  .stage-body { background: #F5F5F3; border-radius: 0 0 10px 10px; padding: 12px 14px; }
+  .tag { border-radius: 6px; font-size: 11px; margin-bottom: 6px; overflow: hidden; }
+  .tag-header { padding: 5px 10px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none; }
+  .tag-header.no-detail { cursor: default; }
+  .tag-arrow { font-size: 10px; opacity: 0.8; flex-shrink: 0; margin-left: 8px; }
+  .tag-detail { padding: 8px 10px; font-size: 11px; line-height: 1.6; border-top-style: dashed; border-top-width: 1px; display: none; }
+  .tag-detail.open { display: block; }
+  .tag.active .tag-header { background: #E0F4F8; color: #0B6B80; }
+  .tag.active { border: 1px solid #0099B2; }
+  .tag.active .tag-detail { background: #E0F4F8; color: #0B6B80; border-top-color: #0099B2; }
+  .tag.partial .tag-header { background: #FFF8E1; color: #7A5C00; }
+  .tag.partial { border: 1px solid #D4A017; }
+  .tag.partial .tag-detail { background: #FFF8E1; color: #7A5C00; border-top-color: #D4A017; }
+  .tag.none .tag-header { background: #FEF0EB; color: #9B3A10; }
+  .tag.none { border: 1px solid #F05722; }
+  .tag.none .tag-detail { background: #FEF0EB; color: #9B3A10; border-top-color: #F05722; }
+  .note-muted { opacity: 0.7; }
+  @media (max-width: 600px) {
+    .slide { padding: 24px 20px; }
+    .grid-2 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="deck">
+  <div class="slide">
+    <div class="eyebrow">Diagnosis</div>
+    <div class="heading">Where we stand today</div>
+    <div class="subhead">Signal strength across the customer journey. Click any item for detail.</div>
+    <div class="legend">
+      <div class="legend-item" style="color:#0099B2;background:#E0F4F8"><div class="legend-dot" style="background:#0099B2"></div>Active with owner</div>
+      <div class="legend-item" style="color:#B8860B;background:#FFF8E1"><div class="legend-dot" style="background:#B8860B"></div>Partial / fragmented</div>
+      <div class="legend-item" style="color:#F05722;background:#FEF0EB"><div class="legend-dot" style="background:#F05722"></div>No owner / unreviewed</div>
+    </div>
+    <div class="grid-2" id="grid"></div>
+  </div>
+</div>
+<script>
+function tag(name, status, note, detail) {
+  var noteHtml = note ? '<span class="note-muted"> · ' + note + '</span>' : "";
+  var arrow = detail ? '<span class="tag-arrow">&#9660;</span>' : "";
+  var detailHtml = detail ? '<div class="tag-detail">' + detail + '</div>' : "";
+  var headerClass = detail ? "" : "no-detail";
+  var onclick = detail ? 'onclick="toggleTag(this)"' : "";
+  return '<div class="tag ' + status + '"><div class="tag-header ' + headerClass + '" ' + onclick + '><span>' + name + noteHtml + '</span>' + arrow + '</div>' + detailHtml + '</div>';
+}
+function toggleTag(el) {
+  var arrow = el.querySelector(".tag-arrow");
+  var detail = el.nextElementSibling;
+  if (!detail) return;
+  var open = detail.classList.toggle("open");
+  if (arrow) arrow.innerHTML = open ? "&#9650;" : "&#9660;";
+}
+var stages = [
+  { label: "Pre-purchase", color: "#0099B2", items: [
+    { n: "Win/loss (Clozd)", s: "active", d: "120 interviews/year run by Aisling Conroy. Stored in Clozd and Google Drive. Reviewed by PMM and Product to inform messaging and positioning. Process could be further automated." },
+    { n: "Gong calls", s: "partial", note: "Permissions gap", d: "Monthly Gong review by Aisling. Clips identified through Crayon rather than directly in Gong due to insufficient permissions. Reviewed by Marketing and Product." },
+    { n: "SF opportunity notes", s: "active", d: "Monthly Salesforce data review by Aisling. Used by Sales and Product to inform messaging and positioning. Process could be further automated." },
+    { n: "SF win/loss data", s: "active", d: "Quantitative win/loss field data in Salesforce. Owned by Aisling, reviewed by Sales and Product. Part of the same win/loss program as Clozd interviews." },
+    { n: "Sales demos", s: "partial", note: "Manual entry", d: "5+ demos per week. Feedback entered manually by Lindsay's team into a custom SFDC object. Important source of midmarket no-buy feedback. Could likely be replaced if AI were reviewing all Gong calls." },
+  ]},
+  { label: "Onboarding", color: "#D4A017", items: [
+    { n: "OB call transcripts", s: "none", note: "Not recorded?", d: "Unknown whether onboarding calls are even recorded. No owner, no system identified, no output. AI review could proactively identify themes to influence product roadmap and 8am services." },
+    { n: "OB object notes (SFDC)", s: "none", note: "No owner", d: "High volume of notes in the SFDC Onboarding Object. No owner, no one reviewing, no output. AI could aggregate themes to influence roadmap and service improvements." },
+  ]},
+  { label: "Post-sale", color: "#F05722", items: [
+    { n: "CSAT (post-interaction)", s: "active", d: "Daily transactional CSAT surveys after customer interactions with support, onboarding, training, and data migration agents. Owned by Ann Cowell. Used for targeted follow-up and team/agent performance." },
+    { n: "Global product surveys", s: "partial", note: "Gaps across scores", d: "Rolling 180-day proactive surveys via Intercom. Lives in Intercom and Salesforce. Owned by Ann Cowell. Gaps exist in seeing trends across scores related to other customer actions." },
+    { n: "Qual research (Reduct)", s: "active", d: "200 qualitative interviews per year, primarily current customers. Conducted by Kathryn Brookshier. Stored in Reduct with decks and analyses in Dualo (company research repository)." },
+    { n: "In-product feedback", s: "partial", note: "4 products, Slack chaos", d: "30+ weekly feedback messages via dozens of in-app feedback buttons across MyCase and LawPay. Records pushed to Salesforce and random Slack channels. High-priority items being ignored while smaller issues get resolved ad hoc." },
+    { n: "NPS", s: "partial", note: "Not themed", d: "High-volume NPS survey data in SFDC. Owner unclear, possibly Kathryn Brookshier. Not themed, not connected to lifecycle data. AI should be used to theme and connect NPS with data across the lifecycle." },
+    { n: "Customer product surveys", s: "partial", note: "Unclear owner", d: "4+ surveys per month run by product squads. Previously used Maze and Survicate, current tooling unclear. Likely lacks unique identifiers to connect with other sources." },
+    { n: "Webinar CLEs", s: "partial", note: "Owner unclear", d: "Monthly post-webinar CLE surveys submitted by Val. Conducted via Zoom. Owner possibly Brittany Hoffman. No clear system or review process documented." },
+    { n: "Support case transcripts", s: "none", note: "High volume, no review", d: "Very high volume of support cases including chats, phone transcripts, and emails in SFDC. No owner, no review, no output. Biggest untapped goldmine across all products. AI review could identify themes and enable product to set measurable support reduction goals." },
+    { n: "Support interaction feedback", s: "none", note: "No capture process", d: "Customers give verbal and written feedback to agents during live interactions daily. Lives in Intercom transcripts, Zoom calls, and Salesforce cases. No owner, no consistent process, no connection to product priorities. Ann flagged this as needing a process immediately." },
+    { n: "Ops-identified product gaps", s: "none", note: "Slack/spreadsheets only", d: "Ann's team identifies product gaps and friction points that drive support volume daily. Currently logged in Slack and various spreadsheets. No process to connect this to product analysis or priorities." },
+    { n: "Customer requests to reach product", s: "none", note: "No process", d: "Customers occasionally request through support to share feedback directly with Product. Only very rarely are customers actually connected with Product. Ann flagged whether 8am wants to capitalize on these moments more proactively." },
+    { n: "8am Community", s: "none", note: "No product access", d: "Product feedback threads, voting, and customer conversations in the 8am Community. Product team does not have access. Potential future centralized feedback source where AI could aggregate threads and in-app feedback." },
+    { n: "CS account notes", s: "none", note: "SFDC object unclear", d: "High volume of call transcripts and notes for strategic accounts from Customer Success. Unclear whether CS has a dedicated SFDC object. No owner, no review, no output. Critical touchpoint especially for midmarket." },
+    { n: "Product feedback email distro", s: "none", note: "System unknown", d: "Unsolicited product feedback email distribution list. No owner, no known system, no output. Entirely unclear where this lives or whether it is actively monitored." },
+    { n: "LawPay feedback email inbox", s: "none", note: "Possibly abandoned", d: "Customers were instructed to send product feedback to an email inbox Product used to maintain. Unclear if anyone still manages it or if support is still directing customers there." },
+    { n: "Docketwise feedback (Monday)", s: "none", note: "Manual, not happening", d: "Support used to give Product direct feedback counting firms per item to prioritize. Entered manually into Monday.com. No longer happening regularly. Needs to move into a centralized system." },
+    { n: "CasePeer feedback (SFDC)", s: "none", note: "Ad hoc only", d: "Feedback lives somewhere in SFDC and Jaclyn has more details. Jaclyn compiles and shares with Product on an ad hoc basis. Needs to move to a centralized process for easier theming and reporting." },
+  ]},
+  { label: "Churn", color: "#0B3140", items: [
+    { n: "Churn cases (Planhat/SF)", s: "active", d: "Daily churn cases via Zoom, Google Meet, Planhat, and Salesforce. Owned by Allie Melhem, Val Hardman, Finance, and BizOps. Used to analyze monthly themes, churn reasons, saves, and save reasons." },
+    { n: "In-app churn survey (MyCase)", s: "partial", note: "Good data, isolated", d: "In-app survey triggered when a customer cancels MyCase. Captures categorized reason, product switching to, and open-response questions. Great data but siloed and not connected to earlier churn risk signals or product feedback." },
+  ]},
+];
+var grid = document.getElementById("grid");
+stages.forEach(function(stage) {
+  var card = document.createElement("div");
+  card.className = "stage-card";
+  card.innerHTML = '<div class="stage-header" style="background:' + stage.color + '">' + stage.label + '</div><div class="stage-body">' + stage.items.map(function(i){ return tag(i.n, i.s, i.note, i.d); }).join("") + '</div>';
+  grid.appendChild(card);
+});
+</script>
+</body>
+</html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VOC Task Force - Diagnose & Prioritize</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background: #f0ede8; min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 24px 16px 16px; }
+  .deck { width: 100%; max-width: 760px; background: #fff; border-radius: 14px; box-shadow: 0 2px 20px rgba(0,0,0,0.10); overflow: hidden; }
+  .slide { padding: 40px 48px; }
+  .slide-title { background: #0B3140; min-height: 380px; display: flex; flex-direction: column; justify-content: center; padding: 48px 56px; }
+  .eyebrow { color: #F05722; font-size: 10px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 8px; }
+  .heading { color: #0B3140; font-size: 26px; font-weight: 500; margin-bottom: 6px; line-height: 1.2; }
+  .subhead { color: #777; font-size: 13px; margin-bottom: 20px; }
+  .legend { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 20px; }
+  .legend-item { display: flex; align-items: center; gap: 6px; font-size: 11px; border-radius: 20px; padding: 3px 10px; }
+  .legend-dot { width: 8px; height: 8px; border-radius: 2px; flex-shrink: 0; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .stage-card { display: flex; flex-direction: column; }
+  .stage-header { border-radius: 10px 10px 0 0; padding: 10px 16px; color: #fff; font-size: 13px; font-weight: 500; }
+  .stage-body { background: #F5F5F3; border-radius: 0 0 10px 10px; padding: 12px 14px; }
+  .tag { border-radius: 6px; font-size: 11px; margin-bottom: 6px; overflow: hidden; }
+  .tag-header { padding: 5px 10px; display: flex; justify-content: space-between; align-items: center; cursor: pointer; user-select: none; }
+  .tag-header.no-detail { cursor: default; }
+  .tag-arrow { font-size: 10px; opacity: 0.8; flex-shrink: 0; margin-left: 8px; }
+  .tag-detail { padding: 8px 10px; font-size: 11px; line-height: 1.6; border-top-style: dashed; border-top-width: 1px; display: none; }
+  .tag-detail.open { display: block; }
+  .tag.active .tag-header { background: #E0F4F8; color: #0B6B80; }
+  .tag.active { border: 1px solid #0099B2; }
+  .tag.active .tag-detail { background: #E0F4F8; color: #0B6B80; border-top-color: #0099B2; }
+  .tag.partial .tag-header { background: #FFF8E1; color: #7A5C00; }
+  .tag.partial { border: 1px solid #D4A017; }
+  .tag.partial .tag-detail { background: #FFF8E1; color: #7A5C00; border-top-color: #D4A017; }
+  .tag.none .tag-header { background: #FEF0EB; color: #9B3A10; }
+  .tag.none { border: 1px solid #F05722; }
+  .tag.none .tag-detail { background: #FEF0EB; color: #9B3A10; border-top-color: #F05722; }
+  .note-muted { opacity: 0.7; }
+  .stage-note { margin-top: 8px; font-size: 11px; color: #777; line-height: 1.6; }
+  .callout { margin-top: 16px; border-radius: 8px; padding: 10px 16px; font-size: 12px; }
+  .callout-teal { background: #E0F4F8; color: #0099B2; }
+  .callout-orange { background: #FEF0EB; color: #9B3A10; }
+  .number-row { display: flex; flex-direction: column; gap: 14px; }
+  .number-card { display: flex; gap: 20px; background: #F5F5F3; border-radius: 10px; padding: 18px 22px; }
+  .number-label { font-size: 28px; font-weight: 500; min-width: 36px; line-height: 1; }
+  .number-title { color: #0B3140; font-size: 14px; font-weight: 500; margin-bottom: 6px; }
+  .number-body { color: #444; font-size: 12px; line-height: 1.65; }
+  .priority-card { display: flex; gap: 16px; background: #F5F5F3; border-radius: 10px; padding: 14px 18px; margin-bottom: 12px; border-left: 4px solid; }
+  .priority-letter { font-size: 22px; font-weight: 500; min-width: 24px; padding-top: 2px; }
+  .priority-title { color: #0B3140; font-size: 14px; font-weight: 500; margin-bottom: 4px; }
+  .priority-body { color: #444; font-size: 12px; line-height: 1.6; margin-bottom: 8px; }
+  .priority-pills { display: flex; gap: 8px; }
+  .pill { font-size: 10px; padding: 2px 8px; border-radius: 12px; font-weight: 500; }
+  .decision-table { background: #F5F5F3; border-radius: 10px; padding: 18px 22px; margin-bottom: 20px; }
+  .decision-grid { display: grid; grid-template-columns: 2fr 1fr; }
+  .decision-th { color: #777; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; border-bottom: 1px solid #E8E8E6; padding-bottom: 8px; }
+  .decision-td { color: #444; font-size: 12px; padding: 10px 0; border-bottom: 1px solid #E8E8E6; display: flex; align-items: center; gap: 8px; }
+  .decision-td-muted { color: #bbb; font-size: 12px; padding: 10px 0; border-bottom: 1px solid #E8E8E6; font-style: italic; }
+  .color-bar { width: 4px; height: 16px; border-radius: 2px; flex-shrink: 0; }
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .next-card { border-radius: 10px; padding: 14px 16px; }
+  .next-title { font-size: 12px; font-weight: 500; margin-bottom: 10px; }
+  .checkbox { width: 14px; height: 14px; border: 1.5px solid #0099B2; border-radius: 3px; min-width: 14px; margin-top: 1px; flex-shrink: 0; }
+  .checklist-item { display: flex; gap: 8px; align-items: flex-start; margin-bottom: 7px; }
+  .checklist-text { color: #0B6B80; font-size: 12px; line-height: 1.5; }
+  .next-body { color: #9B3A10; font-size: 12px; line-height: 1.8; }
+  .sol-header { border-radius: 10px 10px 0 0; padding: 12px 18px; }
+  .sol-title { color: #fff; font-size: 13px; font-weight: 500; }
+  .sol-sub { color: rgba(255,255,255,0.75); font-size: 11px; margin-top: 2px; }
+  .sol-body { background: #F5F5F3; border-radius: 0 0 10px 10px; padding: 14px 18px; }
+  .nav { display: flex; align-items: center; justify-content: center; gap: 12px; padding: 12px 20px 6px; }
+  .nav-btn { padding: 7px 18px; border-radius: 8px; border: 1px solid #ddd; background: #fff; font-size: 13px; cursor: pointer; color: #0B3140; }
+  .nav-btn:disabled { color: #ccc; cursor: default; }
+  .nav-btn.primary { background: #F05722; color: #fff; border-color: #F05722; }
+  .nav-btn.primary:disabled { background: #fff; color: #ccc; border-color: #ddd; }
+  .dots { display: flex; gap: 6px; }
+  .dot { height: 8px; border-radius: 4px; border: none; background: #ddd; cursor: pointer; transition: all 0.2s; width: 8px; }
+  .dot.active { background: #F05722; width: 24px; }
+  .slide-label { text-align: center; color: #aaa; font-size: 11px; padding: 2px 0 14px; }
+  .slide-num { text-align: right; padding: 4px 16px 10px; color: #ccc; font-size: 10px; }
+  .title-eyebrow { color: #F05722; font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase; margin-bottom: 24px; }
+  .title-heading { color: #fff; font-size: 36px; font-weight: 500; line-height: 1.2; margin-bottom: 16px; }
+  .title-bar { width: 48px; height: 3px; background: #F05722; border-radius: 2px; margin-bottom: 28px; }
+  .title-date { color: #9bb5c4; font-size: 14px; margin-bottom: 6px; }
+  .title-sub { color: #9bb5c4; font-size: 12px; opacity: 0.7; }
+  .title-tags { margin-top: 40px; display: flex; gap: 8px; flex-wrap: wrap; }
+  .title-tag { background: rgba(255,255,255,0.08); color: #9bb5c4; font-size: 10px; padding: 4px 10px; border-radius: 20px; }
+  @media (max-width: 600px) {
+    .slide { padding: 24px 20px; }
+    .grid-2 { grid-template-columns: 1fr; }
+    .two-col { grid-template-columns: 1fr; }
+    .slide-title { padding: 32px 24px; }
+  }
+</style>
+</head>
+<body>
+<div class="deck">
+  <div id="slide-container"></div>
+  <div class="slide-num" id="slide-num"></div>
+</div>
+<div class="nav">
+  <button class="nav-btn" id="btn-back" onclick="go(-1)">Back</button>
+  <div class="dots" id="dots"></div>
+  <button class="nav-btn primary" id="btn-next" onclick="go(1)">Next</button>
+</div>
+<div class="slide-label" id="slide-label"></div>
+
+<script>
+function tag(name, status, note, detail) {
+  var noteHtml = note ? '<span class="note-muted"> · ' + note + '</span>' : "";
+  var arrow = detail ? '<span class="tag-arrow">&#9660;</span>' : "";
+  var detailHtml = detail ? '<div class="tag-detail">' + detail + '</div>' : "";
+  var headerClass = detail ? "" : "no-detail";
+  var onclick = detail ? 'onclick="toggleTag(this)"' : "";
+  return '<div class="tag ' + status + '"><div class="tag-header ' + headerClass + '" ' + onclick + '><span>' + name + noteHtml + '</span>' + arrow + '</div>' + detailHtml + '</div>';
+}
+function stageCard(label, color, items) {
+  return '<div class="stage-card"><div class="stage-header" style="background:' + color + '">' + label + '</div><div class="stage-body">' + items.map(function(i){ return tag(i.n, i.s, i.note, i.d); }).join("") + '</div></div>';
+}
+function toggleTag(el) {
+  var arrow = el.querySelector(".tag-arrow");
+  var detail = el.nextElementSibling;
+  if (!detail) return;
+  var open = detail.classList.toggle("open");
+  if (arrow) arrow.innerHTML = open ? "&#9650;" : "&#9660;";
+}
+
+var PRE = [
+  { n: "Win/loss (Clozd)", s: "active", d: "120 interviews/year run by Aisling Conroy. Stored in Clozd and Google Drive. Reviewed by PMM and Product to inform messaging and positioning. Process could be further automated." },
+  { n: "Gong calls", s: "partial", note: "Permissions gap", d: "Monthly Gong review by Aisling. Clips identified through Crayon rather than directly in Gong due to insufficient permissions. Reviewed by Marketing and Product." },
+  { n: "SF opportunity notes", s: "active", d: "Monthly Salesforce data review by Aisling. Used by Sales and Product to inform messaging and positioning. Process could be further automated." },
+  { n: "SF win/loss data", s: "active", d: "Quantitative win/loss field data in Salesforce. Owned by Aisling, reviewed by Sales and Product. Part of the same win/loss program as Clozd interviews." },
+  { n: "Sales demos", s: "partial", note: "Manual entry", d: "5+ demos per week. Feedback entered manually by Lindsay's team into a custom SFDC object. Important source of midmarket no-buy feedback. Could likely be replaced if AI were reviewing all Gong calls." },
+];
+var OB = [
+  { n: "OB call transcripts", s: "none", note: "Not recorded?", d: "Unknown whether onboarding calls are even recorded. No owner, no system identified, no output. AI review could proactively identify themes to influence product roadmap and 8am services." },
+  { n: "OB object notes (SFDC)", s: "none", note: "No owner", d: "High volume of notes in the SFDC Onboarding Object. No owner, no one reviewing, no output. AI could aggregate themes to influence roadmap and service improvements." },
+];
+var POST = [
+  { n: "CSAT (post-interaction)", s: "active", d: "Daily transactional CSAT surveys after customer interactions with support, onboarding, training, and data migration agents. Owned by Ann Cowell. Used for targeted follow-up and team/agent performance." },
+  { n: "Global product surveys", s: "partial", note: "Gaps across scores", d: "Rolling 180-day proactive surveys via Intercom. Lives in Intercom and Salesforce. Owned by Ann Cowell. Gaps exist in seeing trends across scores related to other customer actions." },
+  { n: "Qual research (Reduct)", s: "active", d: "200 qualitative interviews per year, primarily current customers. Conducted by Kathryn Brookshier. Stored in Reduct with decks and analyses in Dualo (company research repository)." },
+  { n: "In-product feedback", s: "partial", note: "4 products, Slack chaos", d: "30+ weekly feedback messages via dozens of in-app feedback buttons across MyCase and LawPay. Records pushed to Salesforce and random Slack channels. High-priority items being ignored while smaller issues get resolved ad hoc." },
+  { n: "NPS", s: "partial", note: "Not themed", d: "High-volume NPS survey data in SFDC. Owner unclear, possibly Kathryn Brookshier. Not themed, not connected to lifecycle data. AI should be used to theme and connect NPS with data across the lifecycle." },
+  { n: "Customer product surveys", s: "partial", note: "Unclear owner", d: "4+ surveys per month run by product squads. Previously used Maze and Survicate, current tooling unclear. Likely lacks unique identifiers to connect with other sources." },
+  { n: "Webinar CLEs", s: "partial", note: "Owner unclear", d: "Monthly post-webinar CLE surveys submitted by Val. Conducted via Zoom. Owner possibly Brittany Hoffman. No clear system or review process documented." },
+  { n: "Support case transcripts", s: "none", note: "High volume, no review", d: "Very high volume of support cases including chats, phone transcripts, and emails in SFDC. No owner, no review, no output. Biggest untapped goldmine across all products. AI review could identify themes and enable product to set measurable support reduction goals." },
+  { n: "Support interaction feedback", s: "none", note: "No capture process", d: "Customers give verbal and written feedback to agents during live interactions daily. Lives in Intercom transcripts, Zoom calls, and Salesforce cases. No owner, no consistent process, no connection to product priorities. Ann flagged this as needing a process immediately." },
+  { n: "Ops-identified product gaps", s: "none", note: "Slack/spreadsheets only", d: "Ann's team identifies product gaps and friction points that drive support volume daily. Currently logged in Slack and various spreadsheets. No process to connect this to product analysis or priorities." },
+  { n: "Customer requests to reach product", s: "none", note: "No process", d: "Customers occasionally request through support to share feedback directly with Product. Only very rarely are customers actually connected with Product. Ann flagged whether 8am wants to capitalize on these moments more proactively." },
+  { n: "8am Community", s: "none", note: "No product access", d: "Product feedback threads, voting, and customer conversations in the 8am Community. Product team does not have access. Potential future centralized feedback source where AI could aggregate threads and in-app feedback." },
+  { n: "CS account notes", s: "none", note: "SFDC object unclear", d: "High volume of call transcripts and notes for strategic accounts from Customer Success. Unclear whether CS has a dedicated SFDC object. No owner, no review, no output. Critical touchpoint especially for midmarket." },
+  { n: "Product feedback email distro", s: "none", note: "System unknown", d: "Unsolicited product feedback email distribution list. No owner, no known system, no output. Entirely unclear where this lives or whether it is actively monitored." },
+  { n: "LawPay feedback email inbox", s: "none", note: "Possibly abandoned", d: "Customers were instructed to send product feedback to an email inbox Product used to maintain. Unclear if anyone still manages it or if support is still directing customers there." },
+  { n: "Docketwise feedback (Monday)", s: "none", note: "Manual, not happening", d: "Support used to give Product direct feedback counting firms per item to prioritize. Entered manually into Monday.com. No longer happening regularly. Needs to move into a centralized system." },
+  { n: "CasePeer feedback (SFDC)", s: "none", note: "Ad hoc only", d: "Feedback lives somewhere in SFDC and Jaclyn has more details. Jaclyn compiles and shares with Product on an ad hoc basis. Needs to move to a centralized process for easier theming and reporting." },
+];
+var CHURN = [
+  { n: "Churn cases (Planhat/SF)", s: "active", d: "Daily churn cases via Zoom, Google Meet, Planhat, and Salesforce. Owned by Allie Melhem, Val Hardman, Finance, and BizOps. Used to analyze monthly themes, churn reasons, saves, and save reasons." },
+  { n: "In-app churn survey (MyCase)", s: "partial", note: "Good data, isolated", d: "In-app survey triggered when a customer cancels MyCase. Captures categorized reason, product switching to, and open-response questions. Great data but siloed and not connected to earlier churn risk signals or product feedback." },
+];
+
+var slides = [
+  {
+    label: "Title",
+    html: '<div class="slide slide-title"><div class="title-eyebrow">Voice of the Customer · Call 1 of 2</div><div class="title-heading">Diagnose &<br>Prioritize</div><div class="title-bar"></div><div class="title-date">March 26, 2025 · 30 minutes</div><div class="title-sub">Call 2 - Design & Operationalize - follows next week</div><div class="title-tags"><span class="title-tag">Competitive Intel</span><span class="title-tag">Customer Ops</span><span class="title-tag">User Research</span><span class="title-tag">Product</span><span class="title-tag">Customer Success</span><span class="title-tag">Sales</span></div></div>'
+  },
+  {
+    label: "Purpose",
+    html: '<div class="slide"><div class="eyebrow">Why we\'re here</div><div class="heading">One job today</div><div class="subhead">We\'re not solving everything. We\'re agreeing on where to start.</div><div class="number-row"><div class="number-card"><div class="number-label" style="color:#F05722">01</div><div><div class="number-title">Look at the same picture</div><div class="number-body">The template gave us a lot of raw material. Today we step back and read what it\'s actually telling us: where signal is strong, where we\'re flying blind.</div></div></div><div class="number-card"><div class="number-label" style="color:#0099B2">02</div><div><div class="number-title">Agree on the 2-3 gaps that matter most</div><div class="number-body">Not every gap, not a ranked list of everything. Just the places where fixing it would have the biggest impact on customer outcomes.</div></div></div><div class="number-card"><div class="number-label" style="color:#D4A017">03</div><div><div class="number-title">Name an owner for each</div><div class="number-body">Owners come back next week with a draft approach. That\'s Call 2. Today we just need the right people assigned.</div></div></div></div><div class="callout callout-teal"><strong>Target for today:</strong> Walk out with agreed priorities and named owners. Metrics and timelines come next week.</div></div>'
+  },
+  {
+    label: "Current state",
+    html: '<div class="slide"><div class="eyebrow">Diagnosis</div><div class="heading">Where we stand today</div><div class="subhead">Signal strength across the customer journey. Click any item for detail.</div><div class="legend"><div class="legend-item" style="color:#0099B2;background:#E0F4F8"><div class="legend-dot" style="background:#0099B2"></div>Active with owner</div><div class="legend-item" style="color:#B8860B;background:#FFF8E1"><div class="legend-dot" style="background:#B8860B"></div>Partial / fragmented</div><div class="legend-item" style="color:#F05722;background:#FEF0EB"><div class="legend-dot" style="background:#F05722"></div>No owner / unreviewed</div></div><div class="grid-2">' + stageCard("Pre-purchase", "#0099B2", PRE) + stageCard("Onboarding", "#D4A017", OB) + stageCard("Post-sale", "#F05722", POST) + stageCard("Churn", "#0B3140", CHURN) + '</div></div>'
+  },
+  {
+    label: "Solicited vs. unsolicited",
+    html: '<div class="slide"><div class="eyebrow">Diagnosis continued</div><div class="heading">Our best signal is the kind we\'re not asking for</div><div class="subhead">Solicited feedback tells us what customers say when asked. Unsolicited tells us what they actually feel.</div><div class="grid-2"><div><div class="sol-header" style="background:#0099B2"><div class="sol-title">Solicited</div><div class="sol-sub">We asked for it. Structured, scheduled.</div></div><div class="sol-body">' + [{n:"Win/loss interviews (Clozd)",s:"active"},{n:"Post-interaction CSAT",s:"active"},{n:"Global product surveys",s:"partial"},{n:"Qualitative user research",s:"active"},{n:"NPS survey",s:"partial"},{n:"In-app churn survey",s:"partial"},{n:"Customer product surveys",s:"partial"},{n:"Webinar CLEs",s:"partial"}].map(function(i){return tag(i.n,i.s);}).join("") + '<div class="stage-note">Mostly owned and reviewed. The limitation: customers answer what we ask. We may not be asking the right questions.</div></div></div><div><div class="sol-header" style="background:#F05722"><div class="sol-title">Unsolicited</div><div class="sol-sub">They told us anyway. Raw, unprompted, high signal.</div></div><div class="sol-body">' + [{n:"Support case transcripts",s:"none"},{n:"Support interaction feedback",s:"none"},{n:"Ops-identified product gaps",s:"none"},{n:"Customer requests to reach product",s:"none"},{n:"OB call transcripts",s:"none"},{n:"OB object notes",s:"none"},{n:"CS strategic account notes",s:"none"},{n:"8am Community threads",s:"none"},{n:"Product feedback email distro",s:"none"},{n:"LawPay feedback email inbox",s:"none"},{n:"Docketwise feedback (Monday)",s:"none"},{n:"CasePeer feedback (SFDC)",s:"none"},{n:"In-product feedback (4 products)",s:"partial"},{n:"Gong sales + OB calls",s:"partial"}].map(function(i){return tag(i.n,i.s);}).join("") + '<div class="stage-note">Almost entirely unowned. This is where customers tell us what is actually broken, without us shaping the question.</div></div></div></div><div class="callout callout-orange"><strong>The pattern:</strong> We have discipline around solicited feedback. We have almost no infrastructure for unsolicited, which is where the most honest signal lives.</div></div>'
+  },
+  {
+    label: "The real problem",
+    html: '<div class="slide"><div class="eyebrow">Diagnosis continued</div><div class="heading">It\'s not a data problem. It\'s a flow problem.</div><div class="subhead">Three structural issues underneath the gaps</div><div class="number-row"><div class="number-card"><div class="number-label" style="color:#F05722">01</div><div><div class="number-title">Fragmentation across products</div><div class="number-body">MyCase, LawPay, Docketwise, CasePeer, and 8am Community are running separate feedback motions. There is no unified view. You cannot theme what you cannot aggregate.</div></div></div><div class="number-card"><div class="number-label" style="color:#0099B2">02</div><div><div class="number-title">Feedback that goes nowhere</div><div class="number-body">Support cases, onboarding notes, CS account calls, verbal agent feedback. High-frequency touchpoints with no owner and no output. The data exists. No one is reading it.</div></div></div><div class="number-card"><div class="number-label" style="color:#D4A017">03</div><div><div class="number-title">No closed loop</div><div class="number-body">Even where feedback is collected and reviewed, it rarely traces back to a decision. We cannot prove what changed because of what we heard, and that is exactly what the board will ask.</div></div></div></div><div class="callout callout-orange"><strong>Discussion:</strong> Which of these three is most painful for your team right now?</div></div>'
+  },
+  {
+    label: "Prioritize",
+    html: '<div class="slide"><div class="eyebrow">Prioritization</div><div class="heading">Where should we move first?</div><div class="subhead">Three candidates based on the template. Each is solvable before May 5.</div><div class="priority-card" style="border-color:#F05722"><div class="priority-letter" style="color:#F05722">A</div><div><div class="priority-title">AI review of support case transcripts</div><div class="priority-body">Highest volume across all products. Directly tied to CSAT, NPS, and roadmap. The data is in Salesforce right now. No new tools needed, just AI-assisted synthesis and an owner.</div><div class="priority-pills"><span class="pill" style="background:#FEF0EB;color:#F05722">Effort: Medium</span><span class="pill" style="background:#FEF0EB;color:#F05722">Impact: Very High</span></div></div></div><div class="priority-card" style="border-color:#0099B2"><div class="priority-letter" style="color:#0099B2">B</div><div><div class="priority-title">Centralized product feedback routing</div><div class="priority-body">Unify in-product feedback, agent-captured feedback, ops-identified gaps, and support-entered records into one SFDC object with consistent tagging. Currently split across 4+ products with no cross-product view.</div><div class="priority-pills"><span class="pill" style="background:#E0F4F8;color:#0099B2">Effort: Medium</span><span class="pill" style="background:#E0F4F8;color:#0099B2">Impact: High</span></div></div></div><div class="priority-card" style="border-color:#D4A017"><div class="priority-letter" style="color:#D4A017">C</div><div><div class="priority-title">NPS + churn survey thematic analysis</div><div class="priority-body">Data already exists in SFDC. No one is theming it or connecting it to lifecycle signals. Lowest lift, strong board narrative: we heard it, we measured it, here is what changed.</div><div class="priority-pills"><span class="pill" style="background:#FFFDE7;color:#7A5C00">Effort: Low</span><span class="pill" style="background:#FFFDE7;color:#7A5C00">Impact: High</span></div></div></div><div class="callout callout-teal"><strong>Discussion:</strong> Are these the right three? Which do we start with and who owns it?</div></div>'
+  },
+  {
+    label: "Close & next steps",
+    html: '<div class="slide"><div class="eyebrow">Close</div><div class="heading">What we decided today</div><div class="subhead">Decision log captured live</div><div class="decision-table"><div class="decision-grid"><div class="decision-th">Priority gap</div><div class="decision-th">Owner</div><div class="decision-td"><div class="color-bar" style="background:#F05722"></div>Gap 1 - to be confirmed</div><div class="decision-td-muted">TBD</div><div class="decision-td"><div class="color-bar" style="background:#0099B2"></div>Gap 2 - to be confirmed</div><div class="decision-td-muted">TBD</div><div class="decision-td"><div class="color-bar" style="background:#D4A017"></div>Gap 3 - to be confirmed</div><div class="decision-td-muted">TBD</div></div></div><div class="two-col"><div class="next-card" style="background:#E0F4F8"><div class="next-title" style="color:#0099B2">Before Call 2 (next week)</div><div class="checklist-item"><div class="checkbox"></div><div class="checklist-text">Draft a 1-page approach for your gap</div></div><div class="checklist-item"><div class="checkbox"></div><div class="checklist-text">Identify baseline data and current state</div></div><div class="checklist-item"><div class="checkbox"></div><div class="checklist-text">Flag any blockers or dependencies</div></div></div><div class="next-card" style="background:#FEF0EB"><div class="next-title" style="color:#F05722">Call 2 - Design & Operationalize</div><div class="next-body"><strong>When:</strong> Week of [DATE]<br><strong>Goal:</strong> Review owner approaches, align on metrics, assign timelines<br><strong>Output:</strong> Draft board narrative ready for May 5</div></div></div></div>'
+  },
+];
+
+var cur = 0;
+function render() {
+  document.getElementById("slide-container").innerHTML = slides[cur].html;
+  document.getElementById("slide-num").textContent = (cur + 1) + " / " + slides.length;
+  document.getElementById("slide-label").textContent = slides[cur].label;
+  document.getElementById("btn-back").disabled = cur === 0;
+  document.getElementById("btn-next").disabled = cur === slides.length - 1;
+  document.querySelectorAll(".dot").forEach(function(d, i) {
+    d.classList.toggle("active", i === cur);
+  });
+}
+function go(dir) {
+  cur = Math.max(0, Math.min(slides.length - 1, cur + dir));
+  render();
+}
+var dotsEl = document.getElementById("dots");
+slides.forEach(function(_, i) {
+  var d = document.createElement("button");
+  d.className = "dot";
+  d.onclick = function() { cur = i; render(); };
+  dotsEl.appendChild(d);
+});
+render();
+</script>
+</body>
+</html>
